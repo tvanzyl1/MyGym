@@ -86,30 +86,9 @@
       .at(-1)?.exercise;
   }
 
-  function priorSkips(exerciseId, weekday, beforeDate) {
-    let count = 0;
-    const sessions = sortedSessions().filter(session => session.weekday === weekday && session.date < beforeDate);
-    for (let index = sessions.length - 1; index >= 0; index -= 1) {
-      const record = sessions[index].exercises.find(item => item.exerciseId === exerciseId);
-      if (!record || record.status === 'skipped' || sessions[index].status === 'missed') count += 1;
-      else if (record.status === 'completed') break;
-    }
-    return count;
-  }
-
   function makeWorkoutExercise(exercise, entry) {
     const previous = latestCompleted(exercise.id, entry.weekday, dateKey(selectedDate));
-    const skips = priorSkips(exercise.id, entry.weekday, dateKey(selectedDate));
-    const sets = Array.from({ length: entry.setCount }, (_, index) => {
-      const oldSet = previous?.sets?.[index];
-      let weight = oldSet?.weight ?? '';
-      if (weight !== '' && Number.isFinite(Number(weight))) {
-        const adjustment = skips >= 2 ? -2.5 : skips === 1 ? 0 : 2.5;
-        weight = Math.max(0, Number(weight) + adjustment);
-      }
-      return { reps: oldSet?.reps ?? '', weight, done: false };
-    });
-    return { exerciseId: exercise.id, name: exercise.name, focus: exercise.focus, description: exercise.description, status: 'in-progress', sets };
+    return MyGymProgression.makeWorkoutExercise(exercise, entry, previous);
   }
 
   function ensureSession(day) {
@@ -252,10 +231,10 @@
     $('#scheduleExercise').disabled = !data.exercises.length;
     $('#scheduleWeek').innerHTML = WEEKDAYS.map((day, weekday) => {
       const entries = data.plan.filter(entry => entry.weekday === weekday);
-      return `<div class="schedule-day"><span class="schedule-day-name">${day.slice(0, 3).toUpperCase()}</span><div class="schedule-entries">${entries.length ? entries.map(entry => {
+      return `<div class="schedule-day"><span class="schedule-day-name">${day.slice(0, 3).toUpperCase()}</span><div class="schedule-entries">${entries.length ? entries.map((entry, entryIndex) => {
         const exercise = data.exercises.find(item => item.id === entry.exerciseId);
         if (!exercise) return '';
-        return `<div class="schedule-entry"><span class="schedule-entry-name">${escapeHtml(exercise.name)}</span><label class="sr-only" for="plan-${escapeHtml(entry.id)}">Sets for ${escapeHtml(exercise.name)} on ${day}</label><input id="plan-${escapeHtml(entry.id)}" type="number" min="1" max="20" value="${entry.setCount}" data-plan-sets="${escapeHtml(entry.id)}"><span class="schedule-entry-sets">SETS</span><button type="button" data-remove-plan="${escapeHtml(entry.id)}" title="Remove from ${day}" aria-label="Remove ${escapeHtml(exercise.name)} from ${day}">×</button></div>`;
+        return `<div class="schedule-entry"><span class="schedule-entry-name">${escapeHtml(exercise.name)}</span><label class="sr-only" for="plan-${escapeHtml(entry.id)}">Sets for ${escapeHtml(exercise.name)} on ${day}</label><input id="plan-${escapeHtml(entry.id)}" type="number" min="1" max="20" value="${entry.setCount}" data-plan-sets="${escapeHtml(entry.id)}"><span class="schedule-entry-sets">SETS</span><button type="button" class="move-plan" data-move-plan="${escapeHtml(entry.id)}" data-direction="-1" ${entryIndex === 0 ? 'disabled' : ''} title="Move ${escapeHtml(exercise.name)} up on ${day}" aria-label="Move ${escapeHtml(exercise.name)} up on ${day}">↑</button><button type="button" class="move-plan" data-move-plan="${escapeHtml(entry.id)}" data-direction="1" ${entryIndex === entries.length - 1 ? 'disabled' : ''} title="Move ${escapeHtml(exercise.name)} down on ${day}" aria-label="Move ${escapeHtml(exercise.name)} down on ${day}">↓</button><button type="button" data-remove-plan="${escapeHtml(entry.id)}" title="Remove from ${day}" aria-label="Remove ${escapeHtml(exercise.name)} from ${day}">×</button></div>`;
       }).join('') : '<span class="schedule-empty">Rest day</span>'}</div></div>`;
     }).join('');
     renderHistory();
@@ -275,6 +254,12 @@
   }
 
   function wireAdminActions() {
+    $$('[data-move-plan]').forEach(button => button.addEventListener('click', () => {
+      if (!MyGymRoutine.movePlanEntry(data.plan, button.dataset.movePlan, Number(button.dataset.direction))) return;
+      saveData();
+      renderAdmin();
+      renderWorkout();
+    }));
     $$('[data-edit-exercise]').forEach(button => button.addEventListener('click', () => {
       const exercise = data.exercises.find(item => item.id === button.dataset.editExercise);
       if (!exercise) return;

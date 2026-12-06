@@ -168,6 +168,9 @@ h1 span { color: var(--acid); }
 .schedule-entry input { width: 48px; height: 27px; border: 1px solid #3b424d; padding: 3px 5px; background: #131720; color: var(--ink); font: 10px var(--mono); }
 .schedule-entry button { width: 25px; height: 25px; border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 16px; }
 .schedule-entry button:hover { color: var(--pink); }
+.schedule-entry button.move-plan { width: 20px; color: var(--cyan); font-size: 13px; }
+.schedule-entry button:disabled { opacity: .3; cursor: default; }
+.schedule-entry button.move-plan:disabled:hover { color: var(--cyan); }
 .schedule-empty { color: var(--dim); font-size: 10px; }
 .history-section { margin-top: 28px; }
 .history-section .section-bar { margin-top: 0; }

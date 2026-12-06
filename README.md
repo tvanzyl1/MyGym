@@ -37,6 +37,7 @@ Build a phone-first workout tracker for following a weekly gym routine, recordin
 
 - Create, edit, and remove exercises. Each exercise has a focus area (for example chest, back, triceps, biceps, legs, or stomach), a name, and a description.
 - Assign exercises to weekdays. Any weekday can have no exercises; for example, a routine may run on Monday, Wednesday, and Friday only.
+- Reorder exercises within each weekday's routine with up and down controls.
 - Set the initial number of sets for an exercise on a weekday. The user can add or remove sets from that weekday's plan.
 - Keep plan editing distinct from workout history: removing a planned set should not erase previously recorded sessions.
 
@@ -47,14 +48,13 @@ Treat each exercise on each weekday as its own progression track, so the same ex
 | Situation | Next scheduled workout for that exercise and weekday |
 | --- | --- |
 | First time doing the exercise | Start with the planned sets and blank reps and weight fields. |
-| Completed workout | Prefill the same sets and reps from the most recent completed workout; increase each recorded weight by 2.5 kg. |
-| One skipped occurrence | Keep the previous target unchanged; do not add weight on the next attempt. |
-| Two consecutive skipped occurrences | Reduce the previous target weight by 2.5 kg on the next attempt. |
+| Completed workout | Prefill the same sets, reps, and recorded weights from the most recent completed workout. |
+| One or more skipped occurrences | Keep the most recent completed sets, reps, and recorded weights unchanged for the next attempt. |
 | A set is removed from the weekday plan | Do not show that set in future sessions for that weekday unless the user adds a set again. |
 
-“Skip exercise” skips only that exercise; “miss day” skips all exercises scheduled for that day. Track skips against scheduled occurrences, not calendar days with no workout planned. A completed workout resets the consecutive-skip count for its exercise/day progression track. The implemented defaults are a 2.5 kg increase per weighted set after completion, no change after one skipped occurrence, and a 2.5 kg reduction after two consecutive skips.
+“Skip exercise” skips only that exercise; “miss day” skips all exercises scheduled for that day. Skipped occurrences and unscheduled rest days do not change the carried-forward reps or weights. The app carries forward the most recent completed weights without automatic increases or reductions; users decide when to increase or change a weight.
 
-For weightless exercises, retain reps and leave weight blank. Do not apply a kilogram increase to a blank weight. Validate numeric inputs and prevent a reduction from producing a negative weight.
+For weightless exercises, retain reps and leave weight blank. Validate numeric inputs and prevent negative weights.
 
 ## Suggested Data Model
 
@@ -62,7 +62,7 @@ For weightless exercises, retain reps and leave weight blank. Do not apply a kil
 - **Weekly plan entry:** weekday, exercise ID, and planned set count (or set definitions if sets need individual labels).
 - **Workout session:** date, weekday, completion or missed status, and recorded exercises.
 - **Recorded exercise:** exercise ID, status, and ordered sets containing reps and optional weight in kilograms.
-- **Progression state:** keyed by exercise and weekday, derived from session history or stored alongside it, including the consecutive skipped-occurrence count.
+- **Progression defaults:** derived from the most recent completed session for each exercise and weekday; no separate progression state is required.
 - **App data envelope:** schema version plus exercises, plan, sessions, and progression data.
 
 Prefer session records as the history of what actually happened; derive the next workout's defaults from the latest completed record and the progression state. This keeps plan changes from rewriting past workouts.
@@ -84,8 +84,9 @@ Prefer session records as the history of what actually happened; derive the next
 ## Initial Acceptance Checks
 
 - A new user can create an exercise and schedule it on selected weekdays without being forced to schedule every day.
+- Reordering a seeded routine changes only its exercise order; every exercise remains present and its recorded weights carry into the next workout.
 - The first session for an exercise/day has blank reps and weight; sets can be added and removed.
-- A later completed session is prefilled from the prior completed session and follows the confirmed 2.5 kg progression rule.
-- Skipping an exercise or an entire scheduled day changes the next progression exactly as specified above; unscheduled rest days do not count as skips.
+- A later session is prefilled from the prior completed session with its reps and weights unchanged; a new user can increase weights manually.
+- Skipping an exercise or an entire scheduled day leaves the next attempt's carried-forward weights unchanged; unscheduled rest days do not count as skips.
 - Removing a planned set keeps it out of future sessions for that weekday, and adding a set restores it.
 - Data survives a reload in the same browser, can be exported and imported, and remains usable from a GitHub Pages deployment path.
